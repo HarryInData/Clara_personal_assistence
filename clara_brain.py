@@ -3,6 +3,7 @@ import sys
 import json
 import time
 import threading
+import tempfile
 import google.generativeai as genai
 import speech_recognition as sr
 import pyttsx3
@@ -100,11 +101,33 @@ def save_memory(history_objects):
             "role": message.role,
             "parts": [part.text for part in message.parts]
         })
+
+    temp_path = None
     try:
-        with open(MEMORY_FILE, "w") as f:
-            json.dump(serializable_history, f, indent=4)
+        # Write beside the destination so os.replace stays on the same filesystem.
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=os.path.dirname(os.path.abspath(MEMORY_FILE)),
+            prefix=".clara-memory-",
+            suffix=".tmp",
+            delete=False,
+        ) as temp_file:
+            temp_path = temp_file.name
+            json.dump(serializable_history, temp_file, indent=4)
+            temp_file.flush()
+            os.fsync(temp_file.fileno())
+
+        os.replace(temp_path, MEMORY_FILE)
+        temp_path = None
     except Exception as e:
         print(f"\n{Colors.RED}[Error saving memory: {e}]{Colors.ENDC}")
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
 
 # --- GLOBAL INITIALIZATIONS ---
 # Initialize TTS once globally for resource efficiency
