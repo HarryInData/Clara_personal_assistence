@@ -80,15 +80,40 @@ class Spinner:
 # --- CLARA'S MEMORY SYSTEM ---
 MEMORY_FILE = "clara_memory.json"
 
+def is_valid_memory(history):
+    """Return whether persisted history matches Clara's expected chat schema."""
+    if not isinstance(history, list):
+        return False
+
+    for message in history:
+        if not isinstance(message, dict):
+            return False
+        if message.get("role") not in {"user", "model"}:
+            return False
+
+        parts = message.get("parts")
+        if not isinstance(parts, list) or not parts:
+            return False
+        if not all(isinstance(part, str) for part in parts):
+            return False
+
+    return True
+
+
 def load_memory():
     if os.path.exists(MEMORY_FILE):
         try:
-            with open(MEMORY_FILE, "r") as f:
+            with open(MEMORY_FILE, "r", encoding="utf-8") as f:
                 content = f.read().strip()
                 if not content:
                     return []
-                return json.loads(content)
-        except Exception as e:
+
+                history = json.loads(content)
+                if not is_valid_memory(history):
+                    print(f"{Colors.YELLOW}[Memory Warning: Invalid history format. Starting fresh]{Colors.ENDC}")
+                    return []
+                return history
+        except (OSError, json.JSONDecodeError) as e:
             print(f"{Colors.YELLOW}[Memory Warning: Failed to load history ({e}). Starting fresh]{Colors.ENDC}")
             return []
     return []
