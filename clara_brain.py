@@ -81,17 +81,37 @@ class Spinner:
 MEMORY_FILE = "clara_memory.json"
 
 def load_memory():
-    if os.path.exists(MEMORY_FILE):
-        try:
-            with open(MEMORY_FILE, "r") as f:
-                content = f.read().strip()
-                if not content:
-                    return []
-                return json.loads(content)
-        except Exception as e:
-            print(f"{Colors.YELLOW}[Memory Warning: Failed to load history ({e}). Starting fresh]{Colors.ENDC}")
+    """Load only well-formed chat messages and bound memory growth."""
+    if not os.path.exists(MEMORY_FILE):
+        return []
+
+    try:
+        with open(MEMORY_FILE, "r", encoding="utf-8") as f:
+            content = f.read().strip()
+        if not content:
             return []
-    return []
+
+        stored_history = json.loads(content)
+        if not isinstance(stored_history, list):
+            raise ValueError("memory history must be a JSON list")
+
+        valid_history = []
+        for message in stored_history:
+            if not isinstance(message, dict):
+                continue
+            role = message.get("role")
+            parts = message.get("parts")
+            if role not in {"user", "model"} or not isinstance(parts, list):
+                continue
+            if not parts or not all(isinstance(part, str) for part in parts):
+                continue
+            valid_history.append({"role": role, "parts": parts})
+
+        # Keep the most recent turns so local memory cannot grow indefinitely.
+        return valid_history[-200:]
+    except Exception as e:
+        print(f"{Colors.YELLOW}[Memory Warning: Failed to load history ({e}). Starting fresh]{Colors.ENDC}")
+        return []
 
 def save_memory(history_objects):
     serializable_history = []
