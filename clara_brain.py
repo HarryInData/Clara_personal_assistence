@@ -228,6 +228,16 @@ if not history:
 
 chat = model.start_chat(history=history)
 
+def get_response_text(response):
+    """Return usable text from a Gemini response without crashing on empty candidates."""
+    try:
+        text = response.text
+    except (AttributeError, ValueError):
+        return "I couldn't generate a text response. Please try again."
+    if not isinstance(text, str) or not text.strip():
+        return "I couldn't generate a text response. Please try again."
+    return text.strip()
+
 # --- MAIN ENGINE ---
 print(BANNER)
 welcome_msg = "Hey! Clara here. Ready to crush it?" if len(history) <= 2 else "Hey! Welcome back. How is your upskilling going?"
@@ -255,7 +265,7 @@ try:
                 spinner.stop()
                 
                 # Cleanup formatting for clean TTS speech
-                clean_text = response.text.replace('*', '')
+                clean_text = get_response_text(response).replace('*', '')
                 
                 print(f"{Colors.BLUE}{Colors.BOLD}Clara:{Colors.ENDC} ", end="")
                 type_text(clean_text)
